@@ -1,0 +1,175 @@
+-- GUI + Slow Fly Script (FE-compatible with BodyVelocity)
+-- Designed for sonion by bread
+
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+-- Variables
+local flying = false
+local flyBodyVel = nil
+local flySpeed = 12 -- slow, adjustable
+
+-- Create GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "RonnyFCE_GUI"
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- Main Frame
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 250, 0, 180)
+frame.Position = UDim2.new(0.5, -125, 0.5, -90)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+frame.BackgroundTransparency = 0.15
+frame.BorderSizePixel = 0
+frame.ClipsDescendants = true
+frame.Parent = screenGui
+
+-- Rounded corners via UICorner
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = frame
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 40)
+title.Position = UDim2.new(0, 0, 0, 5)
+title.BackgroundTransparency = 1
+title.Text = "ronnyfce7 FE bypass real 😈"
+title.TextColor3 = Color3.fromRGB(255, 200, 50)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = frame
+
+-- Activate Button (toggles fly mode on/off)
+local activateBtn = Instance.new("TextButton")
+activateBtn.Size = UDim2.new(0.8, 0, 0, 35)
+activateBtn.Position = UDim2.new(0.1, 0, 0.3, 0)
+activateBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+activateBtn.Text = "Activate"
+activateBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+activateBtn.Font = Enum.Font.GothamBold
+activateBtn.TextScaled = true
+activateBtn.Parent = frame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 8)
+btnCorner.Parent = activateBtn
+
+-- Fly Button (toggles flight)
+local flyBtn = Instance.new("TextButton")
+flyBtn.Size = UDim2.new(0.8, 0, 0, 35)
+flyBtn.Position = UDim2.new(0.1, 0, 0.6, 0)
+flyBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+flyBtn.Text = "FE Bypassed Fly"
+flyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyBtn.Font = Enum.Font.GothamBold
+flyBtn.TextScaled = true
+flyBtn.Parent = frame
+
+local btnCorner2 = Instance.new("UICorner")
+btnCorner2.CornerRadius = UDim.new(0, 8)
+btnCorner2.Parent = flyBtn
+
+-- Status label (optional)
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, 0, 0, 20)
+statusLabel.Position = UDim2.new(0, 0, 0.85, 0)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Standby"
+statusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+statusLabel.TextScaled = true
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.Parent = frame
+
+-- Functions
+local function startFly()
+    if not rootPart or not humanoid then return end
+    flying = true
+    humanoid.PlatformStand = true  -- prevents falling animations
+
+    flyBodyVel = Instance.new("BodyVelocity")
+    flyBodyVel.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+    flyBodyVel.Velocity = Vector3.new(0, 0, 0)
+    flyBodyVel.Parent = rootPart
+
+    statusLabel.Text = "🛩️ Flying (slow)"
+end
+
+local function stopFly()
+    flying = false
+    if flyBodyVel then
+        flyBodyVel:Destroy()
+        flyBodyVel = nil
+    end
+    if humanoid then
+        humanoid.PlatformStand = false
+    end
+    statusLabel.Text = "Standby"
+end
+
+local function updateFlyDirection()
+    if not flying or not flyBodyVel or not rootPart then return end
+    local camera = workspace.CurrentCamera
+    if not camera then return end
+
+    local lookVector = camera.CFrame.LookVector
+    -- Flatten vertical component a bit for smoothness
+    local direction = Vector3.new(lookVector.X, 0, lookVector.Z).Unit
+    -- Keep a slight upward bias so you don't sink
+    local vertical = Vector3.new(0, 0.25, 0)
+    local finalDir = (direction + vertical).Unit
+
+    flyBodyVel.Velocity = finalDir * flySpeed
+end
+
+-- Toggle fly on/off via button
+flyBtn.MouseButton1Click:Connect(function()
+    if flying then
+        stopFly()
+    else
+        -- ensure character exists
+        character = player.Character or player.CharacterAdded:Wait()
+        rootPart = character:WaitForChild("HumanoidRootPart")
+        humanoid = character:WaitForChild("Humanoid")
+        startFly()
+    end
+end)
+
+-- Activate button: just a status toggle for now (or you can add extra features)
+activateBtn.MouseButton1Click:Connect(function()
+    if flying then
+        statusLabel.Text = "🟢 Activated (fly active)"
+    else
+        statusLabel.Text = "🟡 Activated (fly off)"
+    end
+    task.wait(1)
+    statusLabel.Text = flying and "🛩️ Flying (slow)" or "Standby"
+end)
+
+-- Update fly direction every frame while flying
+game:GetService("RunService").RenderStepped:Connect(function()
+    if flying then
+        updateFlyDirection()
+    end
+end)
+
+-- Safety: stop fly if character dies
+player.CharacterAdded:Connect(function(newChar)
+    character = newChar
+    rootPart = character:WaitForChild("HumanoidRootPart")
+    humanoid = character:WaitForChild("Humanoid")
+    if flying then
+        stopFly()
+        -- optionally auto-restart after respawn:
+        -- startFly()
+    end
+end)
+
+-- Cleanup when GUI is destroyed (optional)
+screenGui.AncestryChanged:Connect(function()
+    if not screenGui.Parent then
+        if flying then stopFly() end
+    end
+end)
